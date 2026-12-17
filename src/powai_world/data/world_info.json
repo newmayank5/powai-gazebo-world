@@ -1,0 +1,25 @@
+{
+  "origin": {
+    "lat": 19.122,
+    "lon": 72.908,
+    "elevation_m": 35.3
+  },
+  "spawn": {
+    "x": 30.0,
+    "y": 0.0,
+    "z": 2.09
+  },
+  "safe_altitude_z": 62.8,
+  "buildings": 289,
+  "roads": 426,
+  "trees": 355,
+  "triangles": 69049,
+  "size_m": [
+    1692,
+    1560
+  ],
+  "relief_m": [
+    -8.4,
+    83.7
+  ]
+}
