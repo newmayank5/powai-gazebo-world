@@ -18,6 +18,8 @@ class Detection:
 
 
 class Detector:
+    target_class = ''  # keep only this class name; empty keeps everything
+
     def __init__(self, model_path=''):
         self.model_path = model_path
 
@@ -90,7 +92,34 @@ class TorchDetector(_NetworkDetector):
             return self.model(self.torch.from_numpy(x)).cpu().numpy()
 
 
-BUILTIN = {'color': ColorDetector, 'onnx': OnnxDetector, 'torch': TorchDetector}
+class YoloDetector(Detector):
+    """Ultralytics weights: YOLO, or RT-DETR (a transformer) if the file name has "rtdetr".
+
+    Needs the ultralytics package, which pixi.toml does not install.
+    """
+    threshold = 0.4
+
+    def __init__(self, model_path=''):
+        super().__init__(model_path)
+        if not model_path:
+            raise ValueError('set model_path to your trained weights, e.g. drone.pt')
+        import ultralytics
+        transformer = 'rtdetr' in model_path.lower().replace('-', '')
+        self.model = (ultralytics.RTDETR if transformer else ultralytics.YOLO)(model_path)
+
+    def detect(self, rgb):
+        # Ultralytics expects numpy images in BGR order.
+        result = self.model(rgb[..., ::-1].copy(), conf=self.threshold, verbose=False)[0]
+        found = [Detection(float(u), float(v), float(w), float(h), float(score))
+                 for (u, v, w, h), score, index in zip(result.boxes.xywh.tolist(),
+                                                       result.boxes.conf.tolist(),
+                                                       result.boxes.cls.tolist())
+                 if not self.target_class or result.names[int(index)] == self.target_class]
+        return sorted(found, key=lambda d: -d.score)
+
+
+BUILTIN = {'color': ColorDetector, 'onnx': OnnxDetector, 'torch': TorchDetector,
+           'yolo': YoloDetector}
 
 
 def load(name, builtin, model_path=''):

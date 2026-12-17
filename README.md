@@ -26,13 +26,15 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 
 ## Fly the drone (Windows)
 
-Do the one-time setup below first. `pixi.toml` now pins `libabseil`, so if you installed before, copy `pixi.toml` and `pixi.lock` again and rerun the install.
+**Quick start:** on GitHub choose this branch, then Code > Download ZIP. Unzip it and double-click `start.cmd`. No git or admin rights needed. The first run downloads ROS 2 and Gazebo into `C:\gzsim`.
 
 ```
-.\build_uav.cmd          (once, and after changing code)
-.\run_uav.cmd            fly it yourself
-.\view_uav.cmd           3D window, in a second terminal
+.\start.cmd              fly it yourself
+.\start.cmd square       take off, fly a square, land
+.\start.cmd track        follow a second drone
 ```
+
+To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time.
 
 | Keys | Action |
 |---|---|
@@ -46,7 +48,27 @@ Keys work while the Gazebo window or the "Powai drone" terminal is in front. Pre
 
 Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second, pink target drone and follows it.
 
-To use your own detector in `track` mode, add `-p detector:=onnx -p model_path:=C:\path\model.onnx` (or `torch`, or `my_module:MyClass`). The expected model input and output are described in `src/powai_tracking/powai_tracking/detectors.py`. The default detector only looks for the pink colour. No trained model has been tried, and `onnxruntime` and `torch` are not in `pixi.toml`.
+## The programs
+
+| Package in `src/` | Program | Reads | Publishes |
+|---|---|---|---|
+| `powai_camera` | `camera.launch.py` (bridge) | Gazebo sensors | `/uav/camera/image`, `/uav/camera/camera_info`, `/uav/depth/image`, `/uav/imu` |
+| `powai_detector` | `detector` | camera, depth, `/uav/odometry` | `/perception/target_position` |
+| `powai_planner` | `planner` | target position, `/uav/odometry` | `/planner/command`, `/uav/tracker_state` |
+| `powai_flight` | `flight` | `/planner/command`, `/uav/odometry` | `/uav/cmd_vel` |
+| `powai_uav_bringup` | launch file, models, target drone | | |
+
+`powai_flight` also holds the keyboard and square programs, which command the drone directly.
+
+### Your own detector
+
+The default only looks for the pink colour. With YOLO or RT-DETR weights:
+
+```
+.\run_uav.cmd track -p detector:=yolo -p model_path:=C:\path\drone.pt -p target_class:=drone
+```
+
+This needs `ultralytics` (and PyTorch) added to `pixi.toml`; it is not installed, and the adapter has only been tested against a stand-in, not real YOLO. Ready-trained COCO weights have no drone class, so train on drone images. Ultralytics is AGPL-3.0 licensed. `onnx`, `torch` and `my_module:MyClass` also work; see `detectors.py` for the expected input and output.
 
 ## Run it (Windows)
 

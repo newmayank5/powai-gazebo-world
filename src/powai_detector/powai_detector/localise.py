@@ -1,9 +1,7 @@
-"""Geometry and control, free of ROS so it can be unit tested.
+"""Turns a detection plus depth into a world position.
 
 Body frame: x forward, y left, z up. World frame: ENU.
 """
-import math
-
 import numpy as np
 
 CAMERA_OFFSET = np.array([0.3, 0.0, 0.0])
@@ -31,22 +29,3 @@ def rotation_matrix(w, x, y, z):
 
 def body_to_world(body, position, rotation):
     return position + rotation @ body
-
-
-def follow_command(goal, goal_velocity, position, yaw, standoff=6.0,
-                   kp=0.8, kyaw=1.5, max_speed=6.0, max_yaw_rate=1.2):
-    """Velocity (body frame) and yaw rate that hold `standoff` metres from the goal."""
-    delta = goal - position
-    flat = math.hypot(delta[0], delta[1])
-    keep = np.zeros(3)
-    if flat > 1e-3:
-        keep = np.array([delta[0], delta[1], 0.0]) / flat * standoff
-    v = kp * (delta - keep) + goal_velocity
-    speed = np.linalg.norm(v)
-    if speed > max_speed:
-        v *= max_speed / speed
-    c, s = math.cos(yaw), math.sin(yaw)
-    body = np.array([c * v[0] + s * v[1], -s * v[0] + c * v[1], v[2]])
-    error = math.atan2(delta[1], delta[0]) - yaw
-    error = math.atan2(math.sin(error), math.cos(error))
-    return body, float(np.clip(kyaw * error, -max_yaw_rate, max_yaw_rate))

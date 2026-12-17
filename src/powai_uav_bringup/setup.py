@@ -12,4 +12,7 @@ setup(
         ('share/' + name + '/models/powai_uav', ['models/powai_uav/model.sdf']),
         ('share/' + name + '/models/target_drone', ['models/target_drone/model.sdf']),
     ],
+    entry_points={'console_scripts': [
+        'target_mover = powai_uav_bringup.target_mover:main',
+    ]},
 )

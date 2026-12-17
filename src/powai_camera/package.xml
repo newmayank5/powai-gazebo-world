@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>powai_camera</name>
+  <version>0.1.0</version>
+  <description>Camera, depth sensor and IMU brought from Gazebo into ROS 2.</description>
+  <maintainer email="student@example.com">Chakravyuh team</maintainer>
+  <license>MIT</license>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
