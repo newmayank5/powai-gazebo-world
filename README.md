@@ -2,7 +2,7 @@
 
 Simulation environment for the Chakravyuh student project: a Gazebo Harmonic world of the area around Powai Lake, generated from OpenStreetMap and elevation data.
 
-**Scope:** this is the environment only. It contains no UAV model, sensors, ROS 2 bridge, PX4 setup or control code.
+**Scope:** the world, plus a drone with camera, depth sensor and IMU, a ROS 2 bridge, keyboard control and a target-following node. The drone is PX4's x500 airframe with motor physics and Gazebo's own velocity controller, so it tilts to move. PX4 itself is not set up yet.
 
 ![The world in Gazebo](docs/gazebo_view.png)
 
@@ -23,6 +23,30 @@ Simulation environment for the Chakravyuh student project: a Gazebo Harmonic wor
 | Other | Powai Lake, a helipad, a fixed overview camera |
 
 Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_world/data/world_info.json`.
+
+## Fly the drone (Windows)
+
+Do the one-time setup below first. `pixi.toml` now pins `libabseil`, so if you installed before, copy `pixi.toml` and `pixi.lock` again and rerun the install.
+
+```
+.\build_uav.cmd          (once, and after changing code)
+.\run_uav.cmd            fly it yourself
+.\view_uav.cmd           3D window, in a second terminal
+```
+
+| Keys | Action |
+|---|---|
+| W / S | forward / back |
+| A / D | left / right |
+| R / F | up / down |
+| Q / E | turn left / right |
+| Shift | faster |
+
+Keys work while the Gazebo window or the "Powai drone" terminal is in front. Press R first to take off.
+
+Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second, pink target drone and follows it.
+
+To use your own detector in `track` mode, add `-p detector:=onnx -p model_path:=C:\path\model.onnx` (or `torch`, or `my_module:MyClass`). The expected model input and output are described in `src/powai_tracking/powai_tracking/detectors.py`. The default detector only looks for the pink colour. No trained model has been tried, and `onnxruntime` and `torch` are not in `pixi.toml`.
 
 ## Run it (Windows)
 
@@ -81,13 +105,17 @@ python src\powai_world\scripts\generate_world.py
 
 ## Limitations
 
+- `track` mode: in one of three test runs with the x500 the drone never found the target. The cause is unknown; restart it.
+
 - **Building heights are mostly estimates.** Of 298 tagged buildings in the extract, none has a height and only 12 give a number of floors. The rest get a repeatable pseudo-random height by building type.
 - **Trees are mostly scattered** inside parks and wooded areas, not surveyed positions.
 - **Elevation data is coarse,** so small slopes and embankments are lost.
 - **The magnetic field is approximate** and has not been checked against a reference model.
-- **The camera image output has not been tested.**
+- **The overview camera image has not been checked.**
 
 ## Data credits
+
+- Drone airframe: `x500_base` from [PX4-gazebo-models](https://github.com/PX4/PX4-gazebo-models), BSD-3 licence in `src/powai_uav_bringup/models/x500_base/LICENSE`.
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
 - Elevation from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen). See its attribution notes for the underlying sources.

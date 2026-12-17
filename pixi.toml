@@ -14,3 +14,5 @@ colcon-common-extensions = "*"
 numpy = "*"
 pillow = "*"
 pytest = "*"
+# ros_gz_bridge was built against this abseil release; newer ones make it crash on start.
+libabseil = "20260526.*"

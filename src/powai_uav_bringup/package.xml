@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>powai_uav_bringup</name>
+  <version>0.1.0</version>
+  <description>Drone models, ROS-Gazebo bridge and launch files for the Powai world.</description>
+  <maintainer email="student@example.com">Chakravyuh team</maintainer>
+  <license>MIT</license>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>powai_tracking</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
