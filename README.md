@@ -26,7 +26,7 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 
 ## Fly the drone (Windows)
 
-**Quick start:** on GitHub choose this branch, then Code > Download ZIP. Unzip it and double-click `start.cmd`. No git or admin rights needed. The first run downloads ROS 2 and Gazebo into `C:\gzsim`.
+**Quick start:** on GitHub click Code > Download ZIP. Unzip it and double-click `start.cmd`. No git or admin rights needed. The first run downloads ROS 2 and Gazebo into `C:\gzsim`.
 
 ```
 .\start.cmd              fly it yourself
