@@ -10,5 +10,6 @@ setup(
     ],
     entry_points={'console_scripts': [
         'detector = powai_detector.detector_node:main',
+        'viewer = powai_detector.viewer_node:main',
     ]},
 )

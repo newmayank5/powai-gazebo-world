@@ -4,7 +4,28 @@ Body frame: x forward, y left, z up. World frame: ENU.
 """
 import numpy as np
 
-CAMERA_OFFSET = np.array([0.3, 0.0, 0.0])
+# Where the sensors sit on the drone, see model.sdf.
+CAMERA_OFFSET = np.array([0.152, 0.0, -0.02])
+LIDAR_OFFSET = np.array([0.0, 0.0, 0.135])
+
+
+def lidar_to_camera(points):
+    """LiDAR points (Nx3) in camera-centred coordinates."""
+    return points + (LIDAR_OFFSET - CAMERA_OFFSET)
+
+
+def range_in_box(camera_points, box, fx, cx, cy):
+    """Distance to whatever the LiDAR hits inside an image box (u, v, w, h), or None."""
+    ahead = camera_points[camera_points[:, 0] > 0.5]
+    if not len(ahead):
+        return None
+    u = cx - fx * ahead[:, 1] / ahead[:, 0]
+    v = cy - fx * ahead[:, 2] / ahead[:, 0]
+    inside = (np.abs(u - box[0]) <= box[2] / 2) & (np.abs(v - box[1]) <= box[3] / 2)
+    if not inside.any():
+        return None
+    distance = np.linalg.norm(ahead[inside], axis=1)
+    return float(np.percentile(distance, 20))  # the drone is in front of what is behind it
 
 
 def target_in_body(detection, depth, fx, fy, cx, cy):

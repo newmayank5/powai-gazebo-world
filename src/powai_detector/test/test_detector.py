@@ -21,7 +21,7 @@ def test_color_detector_ignores_plain_scene():
 def test_target_left_of_centre_is_positive_y():
     depth = np.full((480, 640), 10.0, np.float32)
     body = localise.target_in_body(detectors.Detection(220, 240, 4, 4, 1), depth, 500, 500, 320, 240)
-    assert np.allclose(body, [10.3, 2.0, 0.0])
+    assert np.allclose(body, [10.152, 2.0, -0.02])
 
 
 def test_no_depth_gives_none():
@@ -50,3 +50,18 @@ def test_yolo_adapter_filters_class_and_sorts(monkeypatch):
     detector.target_class = 'drone'
     found = detector.detect(np.zeros((48, 64, 3), np.uint8))
     assert [(d.u, d.score) for d in found] == [(50.0, 0.9), (10.0, 0.5)]
+
+
+def test_lidar_range_uses_only_points_inside_the_box():
+    points = np.array([[5.0, 0, 0], [5.0, 3.0, 0], [-4.0, 0, 0]])  # ahead, far left, behind
+    r = localise.range_in_box(points, (320, 240, 20, 20), 500, 320, 240)
+    assert abs(r - 5.0) < 1e-9
+    assert localise.range_in_box(points, (600, 240, 20, 20), 500, 320, 240) is None
+
+
+def test_onnx_yolo_decode_undoes_letterbox_and_removes_overlaps():
+    detector = detectors.OnnxYoloDetector.__new__(detectors.OnnxYoloDetector)
+    detector.names = {0: 'drone'}
+    out = np.array([[320, 322, 100], [320, 320, 100], [40, 40, 10], [20, 20, 10], [0.9, 0.8, 0.1]])
+    (d,) = detector.decode(out, 0.5, 0, 140)
+    assert (round(d.u), round(d.v), round(d.w), round(d.h)) == (640, 360, 80, 40)

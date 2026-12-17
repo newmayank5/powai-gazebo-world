@@ -17,6 +17,16 @@ echo Checking ROS 2 and Gazebo. The first time takes a while and needs internet.
 copy /y "%~dp0pixi.toml" "%GZSIM%" >nul || goto failed
 copy /y "%~dp0pixi.lock" "%GZSIM%" >nul || goto failed
 "%GZSIM%\bin\pixi.exe" install --frozen --manifest-path "%GZSIM%\pixi.toml" || goto failed
+set "MODEL=%GZSIM%\models\drone-yolo11n\best.onnx"
+if not exist "%GZSIM%\models\drone-yolo11n" mkdir "%GZSIM%\models\drone-yolo11n"
+if not exist "%MODEL%" (
+  echo Downloading the drone detector, 11 MB, AGPL-3.0, huggingface.co/greatkoko/drone-detection-yolo11n
+  curl.exe -L --fail -o "%MODEL%" https://huggingface.co/greatkoko/drone-detection-yolo11n/resolve/201c0afc41b7a900809fa462ca5b8483ac945d12/best.onnx || goto failed
+)
+certutil -hashfile "%MODEL%" SHA256 | findstr /i 63ec239e004cdb416a8e0f3296af387dc82702b14f0d63f1548c70d96bed72e8 >nul || (
+  echo The downloaded model does not match the expected file. Delete it and try again: %MODEL%
+  goto failed
+)
 call "%~dp0build_uav.cmd" || goto failed
 set "WITHVIEW=1"
 call "%~dp0run_uav.cmd" %*

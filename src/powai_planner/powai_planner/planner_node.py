@@ -30,8 +30,8 @@ class PlannerNode(Node):
         param = lambda n, d: self.declare_parameter(n, d).value
         self.predictor = load_predictor(param('predictor', 'velocity'),
                                         param('predictor_model_path', ''))
-        self.altitude = param('search_altitude', 65.0)
-        self.standoff = param('standoff', 6.0)
+        self.altitude = param('search_altitude', 24.0)
+        self.standoff = param('standoff', 4.5)
         self.lead = param('lead_time', 0.3)
         self.position = None
         self.yaw = 0.0
@@ -69,8 +69,11 @@ class PlannerNode(Node):
             state, cmd.linear.z, cmd.angular.z = 'SEARCH', climb, 0.5
         else:
             goal = self.predictor.predict(self.now() - self.last_seen + self.lead)
+            # Whatever the detector says, stay in the height band: never dive at the ground.
+            goal[2] = np.clip(goal[2], self.altitude - 2.0, self.altitude + 3.0)
             v, yaw_rate = follow.follow_command(
-                goal, self.predictor.velocity(), self.position, self.yaw, self.standoff)
+                goal, np.clip(self.predictor.velocity(), -2.0, 2.0), self.position, self.yaw, self.standoff,
+                max_speed=2.5)
             cmd.linear.x, cmd.linear.y, cmd.linear.z = (float(a) for a in v)
             cmd.angular.z = yaw_rate
             gap = np.linalg.norm(goal - self.position)

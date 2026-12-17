@@ -118,8 +118,62 @@ class YoloDetector(Detector):
         return sorted(found, key=lambda d: -d.score)
 
 
-BUILTIN = {'color': ColorDetector, 'onnx': OnnxDetector, 'torch': TorchDetector,
-           'yolo': YoloDetector}
+class OnnxYoloDetector(Detector):
+    """An Ultralytics YOLO model exported to ONNX: input 1x3xSxS, output 1x(4+classes)xN."""
+    threshold = 0.35
+
+    def __init__(self, model_path=''):
+        super().__init__(model_path)
+        import ast
+
+        import onnxruntime
+        options = onnxruntime.SessionOptions()
+        # By default it takes every core and busy-waits, which starves the simulator.
+        options.intra_op_num_threads = 4
+        options.add_session_config_entry('session.intra_op.allow_spinning', '0')
+        self.session = onnxruntime.InferenceSession(model_path, options,
+                                                    providers=['CPUExecutionProvider'])
+        self.input = self.session.get_inputs()[0].name
+        self.size = self.session.get_inputs()[0].shape[2]
+        self.names = ast.literal_eval(
+            self.session.get_modelmeta().custom_metadata_map.get('names', '{}'))
+
+    def detect(self, rgb):
+        import cv2
+        height, width = rgb.shape[:2]
+        scale = self.size / max(height, width)
+        w, h = round(width * scale), round(height * scale)
+        left, top = (self.size - w) // 2, (self.size - h) // 2
+        canvas = np.full((self.size, self.size, 3), 114, np.uint8)
+        canvas[top:top + h, left:left + w] = cv2.resize(rgb, (w, h))
+        x = canvas.transpose(2, 0, 1)[None].astype(np.float32) / 255.0
+        out = self.session.run(None, {self.input: x})[0][0]
+        return self.decode(out, scale, left, top)
+
+    def decode(self, out, scale, left, top):
+        import cv2
+        scores, classes = out[4:].max(axis=0), out[4:].argmax(axis=0)
+        keep = scores >= self.threshold
+        boxes, scores, classes = out[:4, keep].T, scores[keep], classes[keep]
+        if not len(scores):
+            return []
+        corners = [[float(u - w / 2), float(v - h / 2), float(w), float(h)] for u, v, w, h in boxes]
+        chosen = cv2.dnn.NMSBoxes(corners, scores.astype(float).tolist(), self.threshold, 0.45)
+        found = [Detection(float((boxes[i][0] - left) / scale), float((boxes[i][1] - top) / scale),
+                           float(boxes[i][2] / scale), float(boxes[i][3] / scale), float(scores[i]))
+                 for i in np.asarray(chosen).reshape(-1)
+                 if not self.target_class or self.names.get(int(classes[i])) == self.target_class]
+        return sorted(found, key=lambda d: -d.score)
+
+
+def yolo(model_path=''):
+    """detector:=yolo. ONNX files run with onnxruntime, .pt files with ultralytics."""
+    if model_path.lower().endswith('.onnx'):
+        return OnnxYoloDetector(model_path)
+    return YoloDetector(model_path)
+
+
+BUILTIN = {'color': ColorDetector, 'onnx': OnnxDetector, 'torch': TorchDetector, 'yolo': yolo}
 
 
 def load(name, builtin, model_path=''):

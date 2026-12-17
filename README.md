@@ -2,7 +2,7 @@
 
 Simulation environment for the Chakravyuh student project: a Gazebo Harmonic world of the area around Powai Lake, generated from OpenStreetMap and elevation data.
 
-**Scope:** the world, plus a drone with camera, depth sensor and IMU, a ROS 2 bridge, keyboard control and a target-following node. The drone is PX4's x500 airframe with motor physics and Gazebo's own velocity controller, so it tilts to move. PX4 itself is not set up yet.
+**Scope:** the world, plus a drone with camera, depth sensor and IMU, a 3D LiDAR, a ROS 2 bridge, keyboard control and YOLO-based following of a second drone. The drone is PX4's x500 airframe with motor physics and Gazebo's own velocity controller, so it tilts to move. PX4 itself is not set up yet.
 
 ![The world in Gazebo](docs/gazebo_view.png)
 
@@ -31,7 +31,7 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 ```
 .\start.cmd              fly it yourself
 .\start.cmd square       take off, fly a square, land
-.\start.cmd track        follow a second drone
+.\start.cmd track        two drones: YOLO finds the other one and follows it
 ```
 
 To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time.
@@ -46,29 +46,37 @@ To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gaze
 
 Keys work while the Gazebo window or the "Powai drone" terminal is in front. Press R first to take off.
 
-Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second, pink target drone and follows it.
+Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second drone, finds it with YOLO and follows it.
 
 ## The programs
 
 | Package in `src/` | Program | Reads | Publishes |
 |---|---|---|---|
-| `powai_camera` | `camera.launch.py` (bridge) | Gazebo sensors | `/uav/camera/image`, `/uav/camera/camera_info`, `/uav/depth/image`, `/uav/imu` |
-| `powai_detector` | `detector` | camera, depth, `/uav/odometry` | `/perception/target_position` |
+| `powai_camera` | `camera.launch.py` (bridge) | Gazebo sensors | `/uav/camera/image`, `/uav/camera/camera_info`, `/uav/depth/image`, `/uav/lidar/points`, `/uav/imu` |
+| `powai_detector` | `detector` | camera, depth, LiDAR, `/uav/odometry` | `/perception/detections`, `/perception/target_position`, `/perception/inference_ms` |
+| `powai_detector` | `viewer` (the "Powai camera" window) | camera, detections, LiDAR, odometry | |
 | `powai_planner` | `planner` | target position, `/uav/odometry` | `/planner/command`, `/uav/tracker_state` |
 | `powai_flight` | `flight` | `/planner/command`, `/uav/odometry` | `/uav/cmd_vel` |
 | `powai_uav_bringup` | launch file, models, target drone | | |
 
 `powai_flight` also holds the keyboard and square programs, which command the drone directly.
 
-### Your own detector
+### Sensors on the drone
 
-The default only looks for the pink colour. With YOLO or RT-DETR weights:
+| Sensor | Settings |
+|---|---|
+| Camera | 960x540, 70 degrees wide, 10 per second, image noise |
+| Depth | 480x270, 0.3 to 20 m, noise |
+| LiDAR | 32 beams over 45 degrees, 360 degrees around, 20 000 points per scan, 10 per second, 0.5 to 60 m, 2 cm noise |
+| IMU | 100 per second |
 
-```
-.\run_uav.cmd track -p detector:=yolo -p model_path:=C:\path\drone.pt -p target_class:=drone
-```
+These are typical values for small drone sensors, not a copy of a particular product.
 
-This needs `ultralytics` (and PyTorch) added to `pixi.toml`; it is not installed, and the adapter has only been tested against a stand-in, not real YOLO. Ready-trained COCO weights have no drone class, so train on drone images. Ultralytics is AGPL-3.0 licensed. `onnx`, `torch` and `my_module:MyClass` also work; see `detectors.py` for the expected input and output.
+### Detector
+
+`track` mode uses [greatkoko/drone-detection-yolo11n](https://huggingface.co/greatkoko/drone-detection-yolo11n) (ONNX, one class, AGPL-3.0). `start.cmd` downloads it into `C:\gzsim\models`; it is not stored in this repository. In one 100 s test at about 4.5 m it found the target in 85% of frames, with a median range error of 3 cm from the depth camera and 8 cm from the LiDAR. It has not been tested at long range or on real footage.
+
+To use another model: `.\run_uav.cmd track -p model_path:=C:\path\model.onnx` (an Ultralytics ONNX export).
 
 ## Run it (Windows)
 
@@ -127,7 +135,6 @@ python src\powai_world\scripts\generate_world.py
 
 ## Limitations
 
-- `track` mode: in one of three test runs with the x500 the drone never found the target. The cause is unknown; restart it.
 
 - **Building heights are mostly estimates.** Of 298 tagged buildings in the extract, none has a height and only 12 give a number of floors. The rest get a repeatable pseudo-random height by building type.
 - **Trees are mostly scattered** inside parks and wooded areas, not surveyed positions.
