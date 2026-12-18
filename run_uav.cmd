@@ -4,8 +4,8 @@ rem   run_uav.cmd            fly the drone yourself (WASD)
 rem   run_uav.cmd square     take off, fly a square, land
 rem   run_uav.cmd track      YOLO finds a second drone on the camera and follows it;
 rem                          press WASD to fly yourself, X to hand back
-rem A camera window opens too; press V in it to switch to third person.
-rem view_uav.cmd opens the 3D window. In track mode, extra ROS arguments go to the
+rem Gazebo's own 3D window is the main view (smooth, follows the drone). The "Powai camera"
+rem window shows the drone camera with YOLO and the data (D). Set NOVIEW=1 to skip Gazebo's window. In track mode, extra ROS arguments go to the
 rem detector, e.g. run_uav.cmd track -p model_path:=C:\my_model.onnx
 setlocal
 if not defined GZSIM if exist "C:\gzsim\uavenv\pixi.toml" set "GZSIM=C:\gzsim\uavenv"
@@ -41,7 +41,7 @@ set "PYTHONUNBUFFERED=1"
 set "SETUP=%GZSIM%\uav_ws\install\local_setup.bat"
 start "Powai server" /min cmd /c call "%GZSIM%\uav_ws\serve_uav.cmd" %WORLD%
 ping -n 11 127.0.0.1 >nul
-if defined WITHVIEW start "Powai view" /min cmd /c call "%GZSIM%\uav_ws\view_uav.cmd"
+if not defined NOVIEW start "Powai view" /min cmd /c call "%GZSIM%\uav_ws\view_uav.cmd"
 start "Powai bridge" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /c "call %SETUP% && ros2 launch powai_uav_bringup sim.launch.py demo:=%DEMO%"
 set "EXTRA=%REST%"
 if /i not "%DEMO%"=="track" goto fly

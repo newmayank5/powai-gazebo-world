@@ -34,7 +34,7 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 .\start.cmd track        two drones: YOLO finds the other one and follows it
 ```
 
-To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens the Gazebo 3D window, which is optional.
+To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens Gazebo's own 3D window again if you closed it.
 
 | Keys | Action |
 |---|---|
@@ -46,7 +46,7 @@ To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gaze
 
 Keys work while the Gazebo window, the "Powai camera" window or the "Powai drone" terminal is in front. In `track` mode the autopilot flies until you press a movement key; press X to hand the drone back to it.
 
-The "Powai camera" window shows the drone's camera. Press V in it to switch to a third-person view from behind the drone, and V again to switch back. M switches full screen. Press R first to take off.
+Two windows open. **Gazebo's own window** is the main view: it follows your drone from behind, smooth and sharp. The **"Powai camera" window** shows the drone's camera with YOLO and the data panel (press D); V there switches it to a third-person picture, which is blurrier than Gazebo's window. M switches full screen. Press R first to take off.
 
 Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second drone, finds it with YOLO and follows it.
 
