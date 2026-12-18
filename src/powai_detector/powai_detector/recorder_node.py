@@ -1,6 +1,6 @@
 r"""Writes what the sensors and the detector return to files you can open later.
 
-Folder: %GZSIM%\logs\<date and time>\  (C:\gzsim\logs\... by default)
+Folder: %GZSIM%\logs\<date and time>\  (C:\gzsim\logs\... on Windows, ~/gzsim/logs/... on Linux, by default)
   detections.csv  one row per detected box: time, class, confidence, box, ranges
   odometry.csv    drone and target position, attitude and speed, 10 a second
   imu.csv         acceleration and turn rate, 100 a second
@@ -33,7 +33,7 @@ class Recorder(Node):
     def __init__(self):
         super().__init__('recorder')
         stamp = time.strftime('%Y-%m-%d_%H-%M-%S')
-        root = Path(os.environ.get('GZSIM', r'C:\gzsim')) / 'logs' / stamp
+        root = Path(os.environ.get('GZSIM') or (r'C:\gzsim' if os.name == 'nt' else Path.home() / 'gzsim')) / 'logs' / stamp
         (root / 'lidar').mkdir(parents=True, exist_ok=True)
         self.root, self.scans, self.last_scan, self.last_odom = root, 0, 0.0, 0.0
         self.poses = {}

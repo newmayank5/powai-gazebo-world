@@ -33,3 +33,16 @@ def test_m_key_is_not_a_flying_key():
     assert 'm' in teleop.KEYS
     assert not convert.takeover(False, {'m'})
     assert convert.takeover(True, {'m'})
+
+
+def test_linux_keymap_reading():
+    codes = {'w': 25, 'a': 38, 'm': 58}
+    keymap = [0] * 32
+
+    def press(code):
+        keymap[code // 8] |= 1 << (code % 8)
+    press(25)
+    press(50)  # a shift key
+    assert teleop.held_from_keymap(keymap, codes, [50, 62], [37, 105]) == ({'w'}, True)
+    press(37)  # Ctrl: shortcuts are not flying commands
+    assert teleop.held_from_keymap(keymap, codes, [50, 62], [37, 105]) == (set(), False)

@@ -92,9 +92,27 @@ These are typical values for small drone sensors, not a copy of a particular pro
 
 To use another model: `.\run_uav.cmd track -p model_path:=C:\path\model.onnx` (an Ultralytics ONNX export).
 
+## Linux (new, not yet tested on a real Linux machine)
+
+x86_64 Linux with a desktop (X11, or Wayland through XWayland), an OpenGL-capable GPU or driver, about 6 GB free, and internet for the first run.
+
+```
+git clone https://github.com/newmayank5/powai-gazebo-world.git     (or Download ZIP and unzip)
+cd powai-gazebo-world
+bash start.sh              two drones: YOLO finds the other one and follows it
+bash start.sh fly          fly one drone yourself
+bash start.sh square       take off, fly a square, land
+```
+
+Same steps as Windows: `start.sh` downloads pixi, ROS 2 and Gazebo into `~/gzsim` (set `GZSIM` to change it), downloads the detector, builds, and starts. Linux gets Gazebo 8.10 from conda-forge, Windows gets 8.16.
+
+- Keys work while the Gazebo window, the "Powai camera" window or the terminal running `start.sh` is in front (read with python-xlib). On pure Wayland, over SSH or without a display, keyboard flying is switched off; the `track` and `square` demos still work.
+- Ctrl+C in the terminal stops everything. Each program writes its output to `~/gzsim/uav_ws/run_logs/`, so if something fails, look there (`server.log` is in `~/gzsim/uav_ws/`).
+- Window and panel behaviour is the same as on Windows, but this path has only been checked for syntax and unit tests. If it fails for you, send the `start.sh` output and the files in `run_logs`.
+
 ## Run it (Windows)
 
-Tested on Windows 11 only. Do the one-time [setup](#setup) first, then download or clone this repository.
+Tested on Windows 11 only (Linux: see above). Do the one-time [setup](#setup) first, then download or clone this repository.
 
 ```powershell
 .\start_world.cmd

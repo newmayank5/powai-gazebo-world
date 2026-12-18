@@ -5,7 +5,6 @@ autopilot; M shows or hides the metrics panel. Hovers if the planner goes quiet.
 would replace Gazebo's flight controller.
 """
 import math
-import sys
 
 import rclpy
 from geometry_msgs.msg import Twist
@@ -21,8 +20,8 @@ from .teleop import command_from_keys, read_keyboard
 class FlightNode(Node):
     def __init__(self, keyboard=None):
         super().__init__('flight')
-        if keyboard is None:  # keyboard takeover is Windows only
-            keyboard = read_keyboard if sys.platform == 'win32' else lambda: (set(), False)
+        if keyboard is None:
+            keyboard = read_keyboard
         self.keyboard = keyboard
         self.manual = False
         self.metrics = False

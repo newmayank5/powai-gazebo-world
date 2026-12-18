@@ -253,7 +253,7 @@ class Viewer(Node):
             p = self.poses['uav'][0]
             out.append(f'  position {p[0]:.1f} {p[1]:.1f} {p[2]:.1f} m, speed {speed:.1f} m/s')
             out.append(f'  roll {roll:+.0f}  pitch {pitch:+.0f}  heading {yaw:+.0f} deg')
-        out.append('(all of this is also saved in C:\\gzsim\\logs)')
+        out.append('(all of this is also saved in the logs folder, see the README)')
         return out
 
     def draw_data(self, view, size, x, y, _):

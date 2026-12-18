@@ -1,3 +1,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.stl binary
+# Shell scripts must keep Unix line endings, or Linux cannot run them.
+*.sh text eol=lf

@@ -1,6 +1,6 @@
 """Fly the drone with the keyboard (Windows).
 
-Keys count while the Gazebo window or the "Powai drone" terminal is in front.
+Keys count while the Gazebo window, the "Powai camera" window or the "Powai drone" terminal is in front.
 """
 import ctypes
 import sys
@@ -29,17 +29,80 @@ def command_from_keys(pressed, fast=False):
             speed / 2 * axis('r', 'f'), 0.9 * axis('q', 'e'))
 
 
-def read_keyboard():
-    """(held keys, shift held); nothing unless one of our windows is in front."""
+FOCUS_NAMES = ('Gazebo', 'Powai drone', 'Powai camera')
+
+
+def windows_keyboard():
+    """(held keys, shift held) with the Windows keyboard state."""
     user32 = ctypes.windll.user32
     title = ctypes.create_unicode_buffer(256)
     user32.GetWindowTextW(user32.GetForegroundWindow(), title, 256)
-    if not any(name in title.value for name in ('Gazebo', 'Powai drone', 'Powai camera')):
+    if not any(name in title.value for name in FOCUS_NAMES):
         return set(), False
     down = lambda code: bool(user32.GetAsyncKeyState(code) & 0x8000)
     if down(0x11):  # Ctrl shortcuts are not flying commands
         return set(), False
     return {k for k in KEYS if down(ord(k.upper()))}, down(0x10)
+
+
+def held_from_keymap(keymap, codes, shift_codes, ctrl_codes):
+    """Pure helper for the Linux reader: keymap is X11's 32 bytes of key states."""
+    down = lambda code: bool(code) and bool(keymap[code // 8] & (1 << (code % 8)))
+    if any(down(c) for c in ctrl_codes):
+        return set(), False
+    return {k for k, code in codes.items() if down(code)}, any(down(c) for c in shift_codes)
+
+
+class X11Keyboard:
+    """Real keyboard state on Linux (X11 or XWayland), like GetAsyncKeyState on Windows."""
+
+    def __init__(self):
+        from Xlib import XK, display
+        self.display = display.Display()
+        code = lambda name: self.display.keysym_to_keycode(XK.string_to_keysym(name))
+        self.codes = {k: code(k) for k in KEYS}
+        self.shift = [code('Shift_L'), code('Shift_R')]
+        self.ctrl = [code('Control_L'), code('Control_R')]
+        self.active = self.display.intern_atom('_NET_ACTIVE_WINDOW')
+        self.net_name = self.display.intern_atom('_NET_WM_NAME')
+
+    def title(self):
+        root = self.display.screen().root
+        prop = root.get_full_property(self.active, 0)
+        if prop is None or not len(prop.value):
+            return ''
+        window = self.display.create_resource_object('window', int(prop.value[0]))
+        name = window.get_full_property(self.net_name, 0)
+        if name is not None:
+            value = name.value
+            return value.decode('utf-8', 'replace') if isinstance(value, bytes) else str(value)
+        return str(window.get_wm_name() or '')
+
+    def __call__(self):
+        try:
+            if not any(name in self.title() for name in FOCUS_NAMES):
+                return set(), False
+            return held_from_keymap(self.display.query_keymap(), self.codes, self.shift, self.ctrl)
+        except Exception:
+            return set(), False
+
+
+_reader = None
+
+
+def read_keyboard():
+    """(held keys, shift held); nothing unless one of our windows is in front."""
+    global _reader
+    if _reader is None:
+        if sys.platform == 'win32':
+            _reader = windows_keyboard
+        else:
+            try:
+                _reader = X11Keyboard()
+            except Exception as error:  # no X display (pure Wayland, SSH), or python-xlib missing
+                print(f'Keyboard flying is off: {error}. Use the square or track demos.', flush=True)
+                _reader = lambda: (set(), False)
+    return _reader()
 
 
 class Teleop(Node):
@@ -72,8 +135,6 @@ class Teleop(Node):
 
 
 def main():
-    if sys.platform != 'win32':
-        raise SystemExit('Keyboard control currently works on Windows only.')
     print(HELP, flush=True)
     rclpy.init()
     try:

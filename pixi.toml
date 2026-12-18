@@ -1,7 +1,7 @@
 [workspace]
 name = "gzsim"
 channels = ["https://prefix.dev/robostack-jazzy", "conda-forge"]
-platforms = ["win-64"]
+platforms = ["win-64", "linux-64"]
 
 [dependencies]
 python = "3.12.*"
@@ -20,3 +20,7 @@ libabseil = "20260526.*"
 [pypi-dependencies]
 # Runs the drone detector (ONNX).
 onnxruntime = "*"
+
+# Linux only: reads the real keyboard state (like Windows GetAsyncKeyState) for flying.
+[target.linux-64.dependencies]
+python-xlib = "*"
