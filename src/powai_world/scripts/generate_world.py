@@ -14,6 +14,7 @@ from pathlib import Path
 
 import mapbox_earcut
 import numpy as np
+import shapely
 from PIL import Image, ImageDraw
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
@@ -34,6 +35,47 @@ rng = random.Random(7)
 def to_xy(lat, lon):
     """Geodetic to local ENU metres (x east, y north)."""
     return ((lon - LON0) * M_LON, (lat - LAT0) * M_LAT)
+
+
+def to_utm43(x, y):
+    """Local metres to UTM zone 43N (WGS84), exactly, to line up with the height raster."""
+    lat, lon = LAT0 + y / M_LAT, LON0 + x / M_LON
+    a, e2, k0 = 6378137.0, 0.00669437999014, 0.9996
+    phi, lam = math.radians(lat), math.radians(lon - 75.0)
+    n = a / math.sqrt(1 - e2 * math.sin(phi) ** 2)
+    t, c, aa = math.tan(phi) ** 2, e2 / (1 - e2) * math.cos(phi) ** 2, math.cos(phi) * lam
+    m = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * phi
+             - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * math.sin(2 * phi)
+             + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * math.sin(4 * phi)
+             - 35 * e2 ** 3 / 3072 * math.sin(6 * phi))
+    ep = e2 / (1 - e2)
+    easting = k0 * n * (aa + (1 - t + c) * aa ** 3 / 6 + (5 - 18 * t + t ** 2 + 72 * c - 58 * ep) * aa ** 5 / 120) + 500000
+    northing = k0 * (m + n * math.tan(phi) * (aa ** 2 / 2 + (5 - t + 9 * c + 4 * c ** 2) * aa ** 4 / 24
+                                              + (61 - 58 * t + t ** 2 + 600 * c - 330 * ep) * aa ** 6 / 720))
+    return easting, northing
+
+
+class OpenHeights:
+    """Building heights from Google's Open Buildings 2.5D Temporal Dataset (2023, CC BY 4.0 / ODbL),
+    a satellite-based estimate at about 4 m resolution. See scripts/fetch_open_buildings.py."""
+
+    def __init__(self):
+        d = np.load(DATA / 'open_buildings_2023.npz')
+        self.height, self.presence = d['height'].astype(np.float32), d['presence'].astype(np.float32)
+        self.e0, self.n1, self.px = float(d['easting0']), float(d['northing1']), float(d['pixel'])
+
+    def of(self, poly):
+        """Median height (m) of the building pixels inside a footprint, or None."""
+        pts = [to_utm43(x, y) for x, y in poly.exterior.coords]
+        c = [(e - self.e0) / self.px for e, _ in pts]
+        r = [(self.n1 - n) / self.px for _, n in pts]
+        c0, c1, r0, r1 = int(min(c)), int(max(c)) + 1, int(min(r)), int(max(r)) + 1
+        if c0 < 0 or r0 < 0 or c1 >= self.height.shape[1] or r1 >= self.height.shape[0]:
+            return None
+        cc, rr = np.meshgrid(np.arange(c0, c1) + 0.5, np.arange(r0, r1) + 0.5)
+        inside = shapely.contains_xy(Polygon(zip(c, r)), cc, rr)
+        values = self.height[r0:r1, c0:c1][inside & (self.presence[r0:r1, c0:c1] > 0.5)]
+        return float(np.median(values)) if values.size >= 4 else None
 
 
 # ---------------------------------------------------------------- elevation
@@ -100,22 +142,27 @@ class Terrain:
 
 
 # ---------------------------------------------------------------- meshes
+TILE = 12.8   # metres covered by one facade or roof texture (4 windows wide, 4 floors high)
+
+
 class Mesh:
-    """Flat shaded triangle soup written as OBJ."""
+    """Flat shaded triangle soup written as OBJ, with texture coordinates where given."""
 
     def __init__(self):
-        self.tris = []
+        self.tris, self.uvs = [], []
 
-    def tri(self, a, b, c):
+    def tri(self, a, b, c, uv=None):
         self.tris.append((a, b, c))
+        self.uvs.append(uv)
 
-    def quad(self, a, b, c, d):
-        self.tri(a, b, c)
-        self.tri(a, c, d)
+    def quad(self, a, b, c, d, uv=None):
+        self.tri(a, b, c, uv and (uv[0], uv[1], uv[2]))
+        self.tri(a, c, d, uv and (uv[0], uv[2], uv[3]))
 
     def write(self, name):
-        v, n, f = [], [], []
-        for t in self.tris:
+        v, vt, n, f = [], [], [], []
+        textured = any(u is not None for u in self.uvs)
+        for t, uv in zip(self.tris, self.uvs):
             a, b, c = (np.array(p, dtype=float) for p in t)
             normal = np.cross(b - a, c - a)
             length = np.linalg.norm(normal)
@@ -125,8 +172,13 @@ class Mesh:
             n.append('vn %.4f %.4f %.4f' % tuple(normal))
             v.extend('v %.3f %.3f %.3f' % tuple(p) for p in (a, b, c))
             i, k = len(v) - 2, len(n)
-            f.append(f'f {i}//{k} {i + 1}//{k} {i + 2}//{k}')
-        (MESHES / f'{name}.obj').write_text('\n'.join([f'o {name}'] + v + n + f) + '\n')
+            if textured:
+                vt.extend('vt %.4f %.4f' % tuple(q) for q in (uv or ((0, 0), (0, 0), (0, 0))))
+                j = len(vt) - 2
+                f.append(f'f {i}/{j}/{k} {i + 1}/{j + 1}/{k} {i + 2}/{j + 2}/{k}')
+            else:
+                f.append(f'f {i}//{k} {i + 1}//{k} {i + 2}//{k}')
+        (MESHES / f'{name}.obj').write_text('\n'.join([f'o {name}'] + v + vt + n + f) + '\n')
         return len(f)
 
 
@@ -187,12 +239,23 @@ def triangulate(poly):
     return out
 
 
-def building_height(tags, area):
+OPEN_HEIGHTS = OpenHeights()
+sources = {'osm': 0, 'open_buildings': 0, 'guess': 0}
+
+
+def building_height(tags, area, poly=None):
     for key, scale in (('height', 1.0), ('building:levels', 3.2)):
         try:
-            return float(tags[key].split()[0]) * scale
+            value = float(tags[key].split()[0]) * scale
+            sources['osm'] += 1
+            return value
         except (KeyError, ValueError, IndexError):
             pass
+    measured = OPEN_HEIGHTS.of(poly) if poly is not None else None
+    if measured is not None and measured >= 3.0:
+        sources['open_buildings'] += 1
+        return measured
+    sources['guess'] += 1
     kind = tags.get('building', 'yes')
     if kind in ('apartments', 'residential') and area > 150:
         return rng.uniform(8, 16) * 3.2
@@ -201,7 +264,7 @@ def building_height(tags, area):
     return rng.uniform(3, 7) * 3.2
 
 
-def add_building(mesh, poly, ground, height):
+def add_building(mesh, poly, ground, height, roofs=None):
     poly = poly.simplify(0.3)
     if poly.is_empty or poly.geom_type != 'Polygon':
         return
@@ -212,43 +275,63 @@ def add_building(mesh, poly, ground, height):
         pts = list(ring.coords)
         if ring.is_ccw == is_hole:  # outer walls CCW, holes CW => normals face out
             pts.reverse()
+        run = 0.0
         for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-            mesh.quad((ax, ay, base), (bx, by, base), (bx, by, top), (ax, ay, top))
+            length = math.hypot(bx - ax, by - ay)
+            u0, u1, v1 = run / TILE, (run + length) / TILE, (top - base) / TILE
+            mesh.quad((ax, ay, base), (bx, by, base), (bx, by, top), (ax, ay, top),
+                      uv=((u0, 0), (u1, 0), (u1, v1), (u0, v1)))
+            run += length
+    target = roofs if roofs is not None else mesh
     for a, b, c in triangulate(poly):
-        mesh.tri((*a, top), (*b, top), (*c, top))
+        target.tri((*a, top), (*b, top), (*c, top),
+                   uv=tuple((p[0] / TILE, p[1] / TILE) for p in (a, b, c)))
 
 
 ROAD_WIDTH = {'motorway': 14, 'trunk': 14, 'primary': 12, 'secondary': 10, 'tertiary': 8,
               'residential': 6, 'service': 4, 'footway': 2, 'path': 2, 'steps': 2}
 
 
-def add_road(mesh, pts, width, ground):
+def add_road(mesh, pts, width, ground, markings=False):
     line = LineString(pts)
     n = max(int(line.length // 6), 1)
     samples = [np.array(line.interpolate(i / n, normalized=True).coords[0]) for i in range(n + 1)]
-    edges = []
+    edges, along = [], [0.0]
     for i, p in enumerate(samples):
+        if i:
+            along.append(along[-1] + float(np.linalg.norm(p - samples[i - 1])))
         d = samples[min(i + 1, n)] - samples[max(i - 1, 0)]
         d = d / (np.linalg.norm(d) or 1)
         side = np.array([-d[1], d[0]]) * width / 2
         left, right = p + side, p - side
         z = max(ground.at(*left), ground.at(*right), ground.at(*p)) + 0.2
         edges.append(((left[0], left[1], z), (right[0], right[1], z)))
-    for (l0, r0), (l1, r1) in zip(edges, edges[1:]):
-        mesh.quad(r0, r1, l1, l0)
+    for k, ((l0, r0), (l1, r1)) in enumerate(zip(edges, edges[1:])):
+        d0, d1 = along[k] / 4.0, along[k + 1] / 4.0  # the marking texture repeats every 4 m
+        mesh.quad(r0, r1, l1, l0, uv=((0, d0), (0, d1), (1, d1), (1, d0)) if markings else None)
 
 
 def add_tree(trunks, crowns, x, y, ground):
     z = ground.at(x, y)
     h = rng.uniform(5, 9)
-    r = h * 0.32
+    r = h * 0.3
     ring = [(math.cos(k * math.pi / 3), math.sin(k * math.pi / 3)) for k in range(7)]
     for (ax, ay), (bx, by) in zip(ring, ring[1:]):
         trunks.quad((x + ax * 0.25, y + ay * 0.25, z), (x + bx * 0.25, y + by * 0.25, z),
-                    (x + bx * 0.25, y + by * 0.25, z + h * 0.4), (x + ax * 0.25, y + ay * 0.25, z + h * 0.4))
-        low_a, low_b = (x + ax * r, y + ay * r, z + h * 0.55), (x + bx * r, y + by * r, z + h * 0.55)
-        crowns.tri(low_a, low_b, (x, y, z + h))
-        crowns.tri(low_b, low_a, (x, y, z + h * 0.3))
+                    (x + bx * 0.25, y + by * 0.25, z + h * 0.45), (x + ax * 0.25, y + ay * 0.25, z + h * 0.45))
+    # low-poly ball: 4 rings of 8 points, each pushed in or out a little
+    centre = (x, y, z + h * 0.68)
+    lats = (-0.9, -0.3, 0.3, 0.9)
+    pts = [[(centre[0] + r * math.cos(la) * math.cos(k * math.pi / 4) * (j := rng.uniform(0.85, 1.15)),
+             centre[1] + r * math.cos(la) * math.sin(k * math.pi / 4) * j,
+             centre[2] + r * 0.85 * math.sin(la) * j) for k in range(8)] for la in lats]
+    bottom, top = (centre[0], centre[1], centre[2] - r * 0.85), (centre[0], centre[1], centre[2] + r * 0.85)
+    for k in range(8):
+        k2 = (k + 1) % 8
+        crowns.tri(bottom, pts[0][k2], pts[0][k])
+        crowns.tri(top, pts[3][k], pts[3][k2])
+        for i in range(3):
+            crowns.quad(pts[i][k], pts[i][k2], pts[i + 1][k2], pts[i + 1][k])
 
 
 def scatter(poly, count):
@@ -276,13 +359,75 @@ def find_spawn(obstacles, ground):
     raise RuntimeError('no open spawn area found')
 
 
+# ---------------------------------------------------------------- textures
+def seamless_noise(size, seed, detail):
+    """Soft noise that tiles without seams (0..1); a smaller `detail` gives larger blotches."""
+    r = np.random.default_rng(seed)
+    spectrum = np.fft.fft2(r.normal(size=(size, size)))
+    f = np.hypot(*np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size)))
+    out = np.real(np.fft.ifft2(spectrum * np.exp(-(f / detail) ** 2)))
+    return (out - out.min()) / (out.max() - out.min())
+
+
+def save_png(array, name):
+    # Gazebo finds a plain file name next to the world file, but not through model://
+    (ROOT / 'worlds' / 'textures').mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(array, 0, 255).astype(np.uint8)).save(ROOT / 'worlds' / 'textures' / f'{name}.png', optimize=True)
+
+
+WALL_COLOURS = {'buildings_cream': (0.86, 0.79, 0.62), 'buildings_terracotta': (0.72, 0.42, 0.3),
+                'buildings_grey': (0.6, 0.62, 0.66), 'buildings_white': (0.9, 0.9, 0.87)}
+
+
+def make_facade(colour, seed):
+    """Four windows by four floors, 12.8 m square: glass, frames, sills and floor bands."""
+    size, cell = 512, 128
+    r = np.random.default_rng(seed)
+    base = np.array(colour) * 255
+    img = base + seamless_noise(size, seed, 0.05)[..., None] * 16 - 8 + r.normal(0, 2.5, (size, size, 1))
+    for row in range(4):
+        for col in range(4):
+            x0, y0 = col * cell + 28, row * cell + 26
+            img[row * cell:row * cell + 7] *= 0.86                                   # floor band
+            img[y0 - 4:y0 + 82, x0 - 4:x0 + 74] = base * 0.78                      # frame
+            lit = r.random() < 0.12
+            glass = np.array([205, 190, 140]) if lit else np.array([34, 52, 78]) * r.uniform(0.7, 1.5)
+            img[y0:y0 + 78, x0:x0 + 70] = glass
+            img[y0:y0 + 78, x0 + 33:x0 + 37] = base * 0.78                          # mullion
+            img[y0 + 78:y0 + 86, x0 - 8:x0 + 78] = base * 0.62                      # sill
+            img[y0:y0 + 16, x0:x0 + 70] = img[y0:y0 + 16, x0:x0 + 70] * 0.8 + 50   # sky reflection
+    return img
+
+
+def make_textures():
+    for k, (name, colour) in enumerate(WALL_COLOURS.items()):
+        save_png(make_facade(colour, 11 + k), f'facade_{name}')
+    n = seamless_noise(256, 3, 0.04)[..., None] * 40 + seamless_noise(256, 4, 0.3)[..., None] * 18
+    save_png(np.array([118, 114, 106]) - 25 + n, 'roof')
+    g = seamless_noise(256, 5, 0.03)[..., None]
+    patches = seamless_noise(256, 6, 0.012)[..., None]
+    save_png(np.array([84, 112, 60]) * (0.82 + 0.36 * g) * (0.88 + 0.22 * patches)
+             + seamless_noise(256, 7, 0.4)[..., None] * 14 - 7, 'grass')
+    r = np.random.default_rng(9)
+    road = 54 + r.normal(0, 4, (256, 64, 1)) + seamless_noise(256, 10, 0.08)[:, :64, None] * 10
+    road = np.repeat(road, 3, axis=2)
+    road[:, 3:5] = (225, 225, 215)       # solid edge lines
+    road[:, 59:61] = (225, 225, 215)
+    road[:128, 30:34] = (232, 200, 70)   # dashed centre line
+    save_png(road, 'asphalt')
+
+
 # ---------------------------------------------------------------- SDF
-def visual(name, colour, collide):
+def visual(name, colour, collide, texture=None):
     r, g, b = colour
     geom = f'<geometry><mesh><uri>model://powai_terrain/meshes/{name}.obj</uri></mesh></geometry>'
+    pbr = (f'<pbr><metal><albedo_map>textures/{texture}.png</albedo_map>'
+           '<roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr>') if texture else ''
+    if texture:
+        r, g, b = 1, 1, 1  # the picture carries the colour
     out = (f'      <visual name="{name}">{geom}\n'
            f'        <material><ambient>{r} {g} {b} 1</ambient><diffuse>{r} {g} {b} 1</diffuse>'
-           f'<specular>0.05 0.05 0.05 1</specular></material>\n      </visual>\n')
+           f'<specular>0.05 0.05 0.05 1</specular>{pbr}</material>\n      </visual>\n')
     if collide:
         out += f'      <collision name="{name}_collision">{geom}</collision>\n'
     return out
@@ -371,6 +516,7 @@ WORLD = '''<?xml version="1.0" encoding="UTF-8"?>
 
 def main():
     MESHES.mkdir(parents=True, exist_ok=True)
+    make_textures()
     (ROOT / 'worlds').mkdir(exist_ok=True)
     areas, roads, tree_points = load_osm()
     water = [p for p, g in areas if g.get('natural') == 'water']
@@ -379,13 +525,15 @@ def main():
 
     layers = {name: Mesh() for name in (
         'terrain', 'water', 'roads', 'paths', 'buildings_cream', 'buildings_terracotta',
-        'buildings_grey', 'buildings_white', 'trunks', 'crowns')}
+        'buildings_grey', 'buildings_white', 'buildings_roofs', 'trunks', 'crowns')}
 
     xs, ys, z = ground.xs, ground.ys, ground.z
     for j in range(len(ys) - 1):
         for i in range(len(xs) - 1):
             layers['terrain'].quad((xs[i], ys[j], z[j, i]), (xs[i + 1], ys[j], z[j, i + 1]),
-                                   (xs[i + 1], ys[j + 1], z[j + 1, i + 1]), (xs[i], ys[j + 1], z[j + 1, i]))
+                                   (xs[i + 1], ys[j + 1], z[j + 1, i + 1]), (xs[i], ys[j + 1], z[j + 1, i]),
+                                   uv=tuple((x / 16, y / 16) for x, y in ((xs[i], ys[j]), (xs[i + 1], ys[j]),
+                                                                      (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1]))))
 
     for poly, level in ground.water_levels:
         clipped = poly.intersection(extent)
@@ -398,7 +546,8 @@ def main():
     for poly, g in areas:
         if 'building' not in g or not extent.contains(poly.centroid):
             continue
-        add_building(layers[rng.choice(walls)], poly, ground, building_height(g, poly.area))
+        add_building(layers[rng.choice(walls)], poly, ground, building_height(g, poly.area, poly),
+                     layers['buildings_roofs'])
         footprints.append(poly)
         n_buildings += 1
 
@@ -408,7 +557,8 @@ def main():
         width = ROAD_WIDTH.get(g['highway'], 5)
         for part in getattr(clipped, 'geoms', [clipped]):
             if part.geom_type == 'LineString' and part.length > 1:
-                add_road(layers['paths' if width <= 2 else 'roads'], list(part.coords), width, ground)
+                add_road(layers['paths' if width <= 2 else 'roads'], list(part.coords), width, ground,
+                         markings=width > 2)
                 n_roads += 1
 
     built = unary_union(footprints + water)
@@ -431,13 +581,15 @@ def main():
         'terrain': (0.38, 0.45, 0.27), 'water': (0.13, 0.33, 0.45), 'roads': (0.2, 0.2, 0.22),
         'paths': (0.62, 0.55, 0.45), 'buildings_cream': (0.86, 0.79, 0.62),
         'buildings_terracotta': (0.72, 0.42, 0.3), 'buildings_grey': (0.6, 0.62, 0.66),
-        'buildings_white': (0.9, 0.9, 0.87), 'trunks': (0.35, 0.22, 0.12), 'crowns': (0.13, 0.36, 0.14)}
+        'buildings_white': (0.9, 0.9, 0.87), 'buildings_roofs': (0.46, 0.45, 0.42), 'trunks': (0.35, 0.22, 0.12), 'crowns': (0.13, 0.36, 0.14)}
     visuals, triangles = '', 0
     for name, mesh in layers.items():
         if not mesh.tris:
             continue
         triangles += mesh.write(name)
-        visuals += visual(name, colours[name], name == 'terrain' or name.startswith('buildings'))
+        texture = {'terrain': 'grass', 'roads': 'asphalt', 'buildings_roofs': 'roof'}.get(
+            name, f'facade_{name}' if name in WALL_COLOURS else None)
+        visuals += visual(name, colours[name], name == 'terrain' or name.startswith('buildings'), texture)
 
     pad_z = max(ground.at(sx + dx, sy + dy) for dx in (-3, 0, 3) for dy in (-3, 0, 3))
     ox, oy = sx - 190, sy - 190
@@ -458,7 +610,7 @@ def main():
     info = {'origin': {'lat': LAT0, 'lon': LON0, 'elevation_m': round(ground.elevation, 1)},
             'spawn': {'x': round(sx, 2), 'y': round(sy, 2), 'z': round(pad_z + 0.45, 2)},
             'safe_altitude_z': round(max(roof, pad_z + 35), 1),
-            'buildings': n_buildings, 'roads': n_roads, 'trees': len(spots), 'triangles': triangles,
+            'buildings': n_buildings, 'building_height_sources': sources, 'roads': n_roads, 'trees': len(spots), 'triangles': triangles,
             'size_m': [round(float(xs[-1] - xs[0])), round(float(ys[-1] - ys[0]))],
             'relief_m': [round(float(z.min()), 1), round(float(z.max()), 1)]}
     (DATA / 'world_info.json').write_text(json.dumps(info, indent=2) + '\n')

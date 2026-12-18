@@ -139,13 +139,14 @@ python src\powai_world\scripts\generate_world.py
 
 1. **Map:** buildings, roads, water, parks and trees are read from an OpenStreetMap extract (`data/powai.osm`, downloaded 17 December 2026).
 2. **Terrain:** elevation tiles (Terrarium format) are sampled on a 12 m grid and smoothed. The lake is flattened.
-3. **Buildings:** each footprint is extruded to a flat-roofed block.
+3. **Buildings:** each footprint is extruded to a flat-roofed block. The height comes from the map tag if there is one, otherwise from Google's Open Buildings 2.5D Temporal dataset (a satellite estimate, 2023, about 4 m resolution; `data/open_buildings_2023.npz`, fetched by `scripts/fetch_open_buildings.py`), otherwise a guess. In the current map: 9 from tags, 250 from Open Buildings, 30 guessed.
+   Walls get a generated window texture, roofs a gravel texture, the ground a grass texture and main roads a dashed centre line. The pictures are drawn by the script (`worlds/textures/`) and contain no imagery from anywhere. Gazebo only finds them next to the world file.
 4. **Output:** the meshes are written as OBJ files and referenced from `worlds/powai.sdf`.
 
 ## Limitations
 
 
-- **Building heights are mostly estimates.** Of 298 tagged buildings in the extract, none has a height and only 12 give a number of floors. The rest get a repeatable pseudo-random height by building type.
+- **Building heights are estimates.** Most come from a satellite model with a typical error of a few metres, and 30 are still guessed. Windows are the same pattern on every building.
 - **Trees are mostly scattered** inside parks and wooded areas, not surveyed positions.
 - **Elevation data is coarse,** so small slopes and embankments are lost.
 - **The magnetic field is approximate** and has not been checked against a reference model.
@@ -156,4 +157,5 @@ python src\powai_world\scripts\generate_world.py
 - Drone airframe: `x500_base` from [PX4-gazebo-models](https://github.com/PX4/PX4-gazebo-models), BSD-3 licence in `src/powai_uav_bringup/models/x500_base/LICENSE`.
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
+- Building heights: [Open Buildings 2.5D Temporal Dataset](https://sites.research.google/gr/open-buildings/temporal/), Google Research, under CC BY 4.0 / ODbL 1.0. It uses Copernicus Sentinel data processed by ESA.
 - Elevation from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen). See its attribution notes for the underlying sources.

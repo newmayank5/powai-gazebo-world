@@ -46,34 +46,38 @@
       <static>true</static>
       <link name="link">
       <visual name="terrain"><geometry><mesh><uri>model://powai_terrain/meshes/terrain.obj</uri></mesh></geometry>
-        <material><ambient>0.38 0.45 0.27 1</ambient><diffuse>0.38 0.45 0.27 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/grass.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <collision name="terrain_collision"><geometry><mesh><uri>model://powai_terrain/meshes/terrain.obj</uri></mesh></geometry></collision>
       <visual name="water"><geometry><mesh><uri>model://powai_terrain/meshes/water.obj</uri></mesh></geometry>
         <material><ambient>0.13 0.33 0.45 1</ambient><diffuse>0.13 0.33 0.45 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
       </visual>
       <visual name="roads"><geometry><mesh><uri>model://powai_terrain/meshes/roads.obj</uri></mesh></geometry>
-        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/asphalt.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <visual name="paths"><geometry><mesh><uri>model://powai_terrain/meshes/paths.obj</uri></mesh></geometry>
         <material><ambient>0.62 0.55 0.45 1</ambient><diffuse>0.62 0.55 0.45 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
       </visual>
       <visual name="buildings_cream"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_cream.obj</uri></mesh></geometry>
-        <material><ambient>0.86 0.79 0.62 1</ambient><diffuse>0.86 0.79 0.62 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/facade_buildings_cream.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <collision name="buildings_cream_collision"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_cream.obj</uri></mesh></geometry></collision>
       <visual name="buildings_terracotta"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_terracotta.obj</uri></mesh></geometry>
-        <material><ambient>0.72 0.42 0.3 1</ambient><diffuse>0.72 0.42 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/facade_buildings_terracotta.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <collision name="buildings_terracotta_collision"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_terracotta.obj</uri></mesh></geometry></collision>
       <visual name="buildings_grey"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_grey.obj</uri></mesh></geometry>
-        <material><ambient>0.6 0.62 0.66 1</ambient><diffuse>0.6 0.62 0.66 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/facade_buildings_grey.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <collision name="buildings_grey_collision"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_grey.obj</uri></mesh></geometry></collision>
       <visual name="buildings_white"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_white.obj</uri></mesh></geometry>
-        <material><ambient>0.9 0.9 0.87 1</ambient><diffuse>0.9 0.9 0.87 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/facade_buildings_white.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
       </visual>
       <collision name="buildings_white_collision"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_white.obj</uri></mesh></geometry></collision>
+      <visual name="buildings_roofs"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_roofs.obj</uri></mesh></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular><pbr><metal><albedo_map>textures/roof.png</albedo_map><roughness>0.9</roughness><metalness>0.0</metalness></metal></pbr></material>
+      </visual>
+      <collision name="buildings_roofs_collision"><geometry><mesh><uri>model://powai_terrain/meshes/buildings_roofs.obj</uri></mesh></geometry></collision>
       <visual name="trunks"><geometry><mesh><uri>model://powai_terrain/meshes/trunks.obj</uri></mesh></geometry>
         <material><ambient>0.35 0.22 0.12 1</ambient><diffuse>0.35 0.22 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
       </visual>
