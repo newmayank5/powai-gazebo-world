@@ -44,7 +44,7 @@ To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gaze
 | Q / E | turn left / right |
 | Shift | faster |
 
-Keys work while the Gazebo window, the "Powai camera" window or the "Powai drone" terminal is in front. In `track` mode the autopilot flies until you press a movement key; press X to hand the drone back to it.
+Keys work while the Gazebo window, the "Powai camera" window or the "Powai drone" terminal is in front. In `track` mode the autopilot flies until you press a movement key; press X to hand the drone back to it. Press M to show or hide the metrics (YOLO boxes, LiDAR, depth, IMU, position) on the "Drone camera + YOLO" panel in Gazebo.
 
 Two windows open. **Gazebo's own window** is the main view: it follows your drone from behind, smooth and sharp. The **"Powai camera" window** shows the drone's camera with YOLO and the data panel (press D); V there switches it to a third-person picture, which is blurrier than Gazebo's window. M switches full screen. Press R first to take off.
 

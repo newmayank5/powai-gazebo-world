@@ -11,4 +11,4 @@ rem Gazebo splits this list at ":", also on Windows.
 set "GZ_SIM_RESOURCE_PATH=%GZSIM%\uav_ws\src\powai_world\models:%GZSIM%\uav_ws\src\powai_uav_bringup\models"
 cd /d "%GZSIM%"
 start "" /b "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" python "%GZSIM%\uav_ws\follow_drone.py"
-"%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" gz sim -g
+"%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" gz sim -g --gui-config "%GZSIM%\uav_ws\src\powai_uav_bringup\config\gui.config"

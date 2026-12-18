@@ -1,7 +1,7 @@
 """The only tracking program that commands the drone: /planner/command -> /uav/cmd_vel.
 
 Press a movement key (W A S D R F Q E) to fly it yourself; X hands it back to the
-autopilot. Hovers if the planner goes quiet. A PX4 version of this file is what
+autopilot; M shows or hides the metrics panel. Hovers if the planner goes quiet. A PX4 version of this file is what
 would replace Gazebo's flight controller.
 """
 import math
@@ -12,7 +12,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 
 from .convert import takeover, to_body
 from .teleop import command_from_keys, read_keyboard
@@ -25,6 +25,9 @@ class FlightNode(Node):
             keyboard = read_keyboard if sys.platform == 'win32' else lambda: (set(), False)
         self.keyboard = keyboard
         self.manual = False
+        self.metrics = False
+        self.m_was_down = False
+        self.metrics_pub = self.create_publisher(Bool, '/ui/metrics', 10)
         self.mode = self.create_publisher(String, '/uav/pilot_mode', 10)
         self.yaw = None
         self.command = None
@@ -48,6 +51,10 @@ class FlightNode(Node):
 
     def step(self):
         keys, fast = self.keyboard()
+        if ('m' in keys) and not self.m_was_down:  # M toggles the metrics panel in Gazebo
+            self.metrics = not self.metrics
+        self.m_was_down = 'm' in keys
+        self.metrics_pub.publish(Bool(data=self.metrics))
         manual = takeover(self.manual, keys)
         if manual != self.manual:
             self.manual = manual

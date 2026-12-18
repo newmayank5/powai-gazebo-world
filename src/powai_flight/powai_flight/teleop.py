@@ -11,7 +11,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 
-KEYS = 'wasdqerfx'  # x hands control back to the autopilot in track mode
+KEYS = 'wasdqerfxm'  # x hands control back to the autopilot in track mode, m shows the metrics panel
 HELP = """
   W / S  forward / back        R / F  up / down
   A / D  left / right          Q / E  turn left / right

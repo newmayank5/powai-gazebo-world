@@ -27,3 +27,9 @@ def test_movement_key_takes_over_until_x():
     assert convert.takeover(True, set())
     assert not convert.takeover(True, {'x'})
     assert not convert.takeover(True, {'x', 'w'})
+
+
+def test_m_key_is_not_a_flying_key():
+    assert 'm' in teleop.KEYS
+    assert not convert.takeover(False, {'m'})
+    assert convert.takeover(True, {'m'})

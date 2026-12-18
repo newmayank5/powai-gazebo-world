@@ -56,6 +56,7 @@ start "Powai flight" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pi
 set "EXTRA="
 :fly
 start "Powai recorder" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector recorder"
+start "Powai annotate" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector annotate"
 start "Powai view window" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector viewer"
 echo Waiting for the drone. Press Ctrl+C to stop, then close the Powai windows.
 "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /c "call %SETUP% && ros2 run %PKG% %NODE% --ros-args -p use_sim_time:=true %EXTRA%"
