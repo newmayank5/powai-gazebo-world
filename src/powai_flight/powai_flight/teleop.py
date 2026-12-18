@@ -11,7 +11,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 
-KEYS = 'wasdqerf'
+KEYS = 'wasdqerfx'  # x hands control back to the autopilot in track mode
 HELP = """
   W / S  forward / back        R / F  up / down
   A / D  left / right          Q / E  turn left / right
@@ -34,7 +34,7 @@ def read_keyboard():
     user32 = ctypes.windll.user32
     title = ctypes.create_unicode_buffer(256)
     user32.GetWindowTextW(user32.GetForegroundWindow(), title, 256)
-    if not any(name in title.value for name in ('Gazebo', 'Powai drone')):
+    if not any(name in title.value for name in ('Gazebo', 'Powai drone', 'Powai camera')):
         return set(), False
     down = lambda code: bool(user32.GetAsyncKeyState(code) & 0x8000)
     if down(0x11):  # Ctrl shortcuts are not flying commands

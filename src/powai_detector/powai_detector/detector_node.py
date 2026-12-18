@@ -83,7 +83,7 @@ class DetectorNode(Node):
         """Around the last box at full resolution first (small drones show up better
         there), then the whole picture."""
         if self.last is not None and time.monotonic() - self.last[2] < 1.5:
-            side = 384
+            side = int(rgb.shape[1] * 0.4)
             x = int(np.clip(self.last[0] - side / 2, 0, rgb.shape[1] - side))
             y = int(np.clip(self.last[1] - side / 2, 0, rgb.shape[0] - side))
             found = self.detector.detect(np.ascontiguousarray(rgb[y:y + side, x:x + side]))

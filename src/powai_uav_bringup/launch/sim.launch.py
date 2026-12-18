@@ -23,6 +23,7 @@ def generate_launch_description():
         IncludeLaunchDescription(PythonLaunchDescriptionSource(camera)),
         Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
              parameters=[{'config_file': os.path.join(share, 'config', 'bridge.yaml')}]),
+        Node(package='powai_detector', executable='chase_camera'),
         Node(package='powai_uav_bringup', executable='target_mover',
              parameters=[{'use_sim_time': True}],
              condition=IfCondition(PythonExpression(["'", demo, "' == 'track'"]))),

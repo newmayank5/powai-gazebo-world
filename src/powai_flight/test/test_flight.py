@@ -19,3 +19,11 @@ def test_keys_map_to_motion():
     assert teleop.command_from_keys({'w', 'a', 'r', 'e'}) == (4, 4, 2, -0.9)
     assert teleop.command_from_keys({'w', 's'})[0] == 0
     assert teleop.command_from_keys({'w'}, fast=True)[0] == 10
+
+
+def test_movement_key_takes_over_until_x():
+    assert not convert.takeover(False, set())
+    assert convert.takeover(False, {'w'})
+    assert convert.takeover(True, set())
+    assert not convert.takeover(True, {'x'})
+    assert not convert.takeover(True, {'x', 'w'})

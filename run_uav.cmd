@@ -2,7 +2,9 @@
 rem Starts Gazebo and the bridge, then flies the drone. Run build_uav.cmd first.
 rem   run_uav.cmd            fly the drone yourself (WASD)
 rem   run_uav.cmd square     take off, fly a square, land
-rem   run_uav.cmd track      YOLO finds a second drone on the camera and follows it
+rem   run_uav.cmd track      YOLO finds a second drone on the camera and follows it;
+rem                          press WASD to fly yourself, X to hand back
+rem A camera window opens too; press V in it to switch to third person.
 rem view_uav.cmd opens the 3D window. In track mode, extra ROS arguments go to the
 rem detector, e.g. run_uav.cmd track -p model_path:=C:\my_model.onnx
 setlocal
@@ -30,7 +32,8 @@ set "TEMP=%GZSIM%\tmp"
 set "TMP=%GZSIM%\tmp"
 set "GZ_PARTITION=powai"
 set "GZ_IP=127.0.0.1"
-set "ROS_LOCALHOST_ONLY=1"
+rem Stay on this computer, with buffers big enough for pictures and LiDAR scans.
+set "FASTRTPS_DEFAULT_PROFILES_FILE=%GZSIM%\uav_ws\fastdds.xml"
 rem Show node messages as they happen.
 set "RCUTILS_LOGGING_USE_STDOUT=1"
 set "RCUTILS_LOGGING_BUFFERED_STREAM=0"
@@ -51,8 +54,9 @@ rem Tracking runs as separate programs: detector and flight here, planner below.
 start "Powai detector" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector detector --ros-args -p use_sim_time:=true -p model_path:=%MODEL% %REST%"
 start "Powai flight" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_flight flight --ros-args -p use_sim_time:=true"
 set "EXTRA="
-start "Powai view window" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector viewer --ros-args -p use_sim_time:=true"
 :fly
+start "Powai recorder" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector recorder"
+start "Powai view window" /min "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /k "call %SETUP% && ros2 run powai_detector viewer"
 echo Waiting for the drone. Press Ctrl+C to stop, then close the Powai windows.
 "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" cmd /c "call %SETUP% && ros2 run %PKG% %NODE% --ros-args -p use_sim_time:=true %EXTRA%"
 exit /b %errorlevel%

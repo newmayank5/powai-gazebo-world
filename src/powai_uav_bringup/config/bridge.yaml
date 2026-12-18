@@ -4,3 +4,6 @@
 - {ros_topic_name: /target/odometry, gz_topic_name: /target/odometry, ros_type_name: nav_msgs/msg/Odometry, gz_type_name: gz.msgs.Odometry, direction: GZ_TO_ROS}
 - {ros_topic_name: /uav/cmd_vel, gz_topic_name: /uav/cmd_vel, ros_type_name: geometry_msgs/msg/Twist, gz_type_name: gz.msgs.Twist, direction: ROS_TO_GZ}
 - {ros_topic_name: /target/cmd_vel, gz_topic_name: /target/cmd_vel, ros_type_name: geometry_msgs/msg/Twist, gz_type_name: gz.msgs.Twist, direction: ROS_TO_GZ}
+- {ros_topic_name: /chase/image, gz_topic_name: /chase/image, ros_type_name: sensor_msgs/msg/Image, gz_type_name: gz.msgs.Image, direction: GZ_TO_ROS, lazy: true}
+- {ros_topic_name: /chase/odometry, gz_topic_name: /chase/odometry, ros_type_name: nav_msgs/msg/Odometry, gz_type_name: gz.msgs.Odometry, direction: GZ_TO_ROS}
+- {ros_topic_name: /chase/cmd_vel, gz_topic_name: /chase/cmd_vel, ros_type_name: geometry_msgs/msg/Twist, gz_type_name: gz.msgs.Twist, direction: ROS_TO_GZ}

@@ -1,22 +1,31 @@
 """The only tracking program that commands the drone: /planner/command -> /uav/cmd_vel.
 
-Hovers if the planner goes quiet. A PX4 version of this file is what would
-replace Gazebo's flight controller.
+Press a movement key (W A S D R F Q E) to fly it yourself; X hands it back to the
+autopilot. Hovers if the planner goes quiet. A PX4 version of this file is what
+would replace Gazebo's flight controller.
 """
 import math
+import sys
 
 import rclpy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from std_msgs.msg import String
 
-from .convert import to_body
+from .convert import takeover, to_body
+from .teleop import command_from_keys, read_keyboard
 
 
 class FlightNode(Node):
-    def __init__(self):
+    def __init__(self, keyboard=None):
         super().__init__('flight')
+        if keyboard is None:  # keyboard takeover is Windows only
+            keyboard = read_keyboard if sys.platform == 'win32' else lambda: (set(), False)
+        self.keyboard = keyboard
+        self.manual = False
+        self.mode = self.create_publisher(String, '/uav/pilot_mode', 10)
         self.yaw = None
         self.command = None
         self.received = 0.0
@@ -38,9 +47,19 @@ class FlightNode(Node):
         self.command, self.received = msg, self.now()
 
     def step(self):
+        keys, fast = self.keyboard()
+        manual = takeover(self.manual, keys)
+        if manual != self.manual:
+            self.manual = manual
+            self.get_logger().info('you are flying, X hands back' if manual
+                                   else 'autopilot is following again')
+        self.mode.publish(String(data='manual' if manual else 'auto'))
         out = Twist()
         c = self.command
-        if c is not None and self.yaw is not None and self.now() - self.received < 0.5:
+        if manual:
+            out.linear.x, out.linear.y, out.linear.z, out.angular.z = (
+                float(v) for v in command_from_keys(keys, fast))
+        elif c is not None and self.yaw is not None and self.now() - self.received < 0.5:
             out.linear.x, out.linear.y, out.linear.z, out.angular.z = to_body(
                 c.linear.x, c.linear.y, c.linear.z, c.angular.z, self.yaw)
         self.publisher.publish(out)

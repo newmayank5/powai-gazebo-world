@@ -11,6 +11,7 @@ copy /y "%~dp0src\powai_uav_bringup\follow_drone.py" "%OUT%" >nul
 copy /y "%~dp0serve_uav.cmd" "%OUT%" >nul
 copy /y "%~dp0run_uav.cmd" "%OUT%" >nul
 copy /y "%~dp0view_uav.cmd" "%OUT%" >nul
+copy /y "%~dp0fastdds.xml" "%OUT%" >nul
 cd /d "%OUT%"
 "%GZSIM%\bin\pixi.exe" run --manifest-path "%GZSIM%\pixi.toml" colcon --log-base "%OUT%\log" build --base-paths "%OUT%\src" --build-base "%OUT%\build" --install-base "%OUT%\install"
 exit /b %errorlevel%

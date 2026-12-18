@@ -44,7 +44,9 @@ To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gaze
 | Q / E | turn left / right |
 | Shift | faster |
 
-Keys work while the Gazebo window or the "Powai drone" terminal is in front. Press R first to take off.
+Keys work while the Gazebo window, the "Powai camera" window or the "Powai drone" terminal is in front. In `track` mode the autopilot flies until you press a movement key; press X to hand the drone back to it.
+
+The "Powai camera" window shows the drone's camera. Press V in it to switch to a third-person view from behind the drone, and V again to switch back. M switches full screen. Press R first to take off.
 
 Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd track` adds a second drone, finds it with YOLO and follows it.
 
@@ -55,17 +57,24 @@ Other modes: `.\run_uav.cmd square` flies a square and lands. `.\run_uav.cmd tra
 | `powai_camera` | `camera.launch.py` (bridge) | Gazebo sensors | `/uav/camera/image`, `/uav/camera/camera_info`, `/uav/depth/image`, `/uav/lidar/points`, `/uav/imu` |
 | `powai_detector` | `detector` | camera, depth, LiDAR, `/uav/odometry` | `/perception/detections`, `/perception/target_position`, `/perception/inference_ms` |
 | `powai_detector` | `viewer` (the "Powai camera" window) | camera, detections, LiDAR, odometry | |
+| `powai_detector` | `chase_camera` (third-person camera) | `/uav/odometry`, `/chase/odometry` | `/chase/cmd_vel` |
 | `powai_planner` | `planner` | target position, `/uav/odometry` | `/planner/command`, `/uav/tracker_state` |
 | `powai_flight` | `flight` | `/planner/command`, `/uav/odometry` | `/uav/cmd_vel` |
 | `powai_uav_bringup` | launch file, models, target drone | | |
 
 `powai_flight` also holds the keyboard and square programs, which command the drone directly.
 
+### Where to see the data
+
+- **On screen:** press **D** in the "Powai camera" window for a live panel: every YOLO box (class, confidence, size, position), LiDAR returns and nearest/farthest distance, depth, IMU, and the drone's position, speed and tilt.
+- **In files:** every run is saved to `C:\gzsim\logs\<date and time>\` as `detections.csv` (with the true distance beside the camera's), `odometry.csv`, `imu.csv`, and a LiDAR scan twice a second in `lidar\*.npy` (open with `numpy.load`; columns x forward, y left, z up, in metres).
+- **Raw topics** (in a terminal with the ROS environment): `ros2 topic echo /perception/detections` (YOLO boxes, type `vision_msgs/Detection2DArray`, the position of each is in `results[0].pose`), `/uav/lidar/points` (`PointCloud2`), `/uav/imu` (`Imu`), `/uav/depth/image`, `/uav/camera/image`, `/uav/odometry`.
+
 ### Sensors on the drone
 
 | Sensor | Settings |
 |---|---|
-| Camera | 960x540, 70 degrees wide, 10 per second, image noise |
+| Camera | 1280x720, 70 degrees wide, 20 per second, image noise |
 | Depth | 480x270, 0.3 to 20 m, noise |
 | LiDAR | 32 beams over 45 degrees, 360 degrees around, 20 000 points per scan, 10 per second, 0.5 to 60 m, 2 cm noise |
 | IMU | 100 per second |

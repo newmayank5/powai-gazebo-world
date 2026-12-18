@@ -11,5 +11,7 @@ setup(
     entry_points={'console_scripts': [
         'detector = powai_detector.detector_node:main',
         'viewer = powai_detector.viewer_node:main',
+        'chase_camera = powai_detector.chase_camera_node:main',
+        'recorder = powai_detector.recorder_node:main',
     ]},
 )
