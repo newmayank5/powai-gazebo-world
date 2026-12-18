@@ -13,7 +13,7 @@ message.track_mode = CameraTrack.FOLLOW
 message.follow_target.name = 'uav'
 message.follow_offset.x, message.follow_offset.y, message.follow_offset.z = offset
 # How much of the gap the view closes each frame. Gazebo's default, 0.01, trails far behind.
-message.follow_pgain = 0.25
+message.follow_pgain = 0.5
 
 node = Node()
 publisher = node.advertise('/gui/track', CameraTrack)
