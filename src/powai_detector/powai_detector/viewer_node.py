@@ -3,7 +3,9 @@
 V switches view, M full screen, D shows the numbers behind the picture. Receiving data and drawing run in separate
 threads, so a slow screen never makes the pictures fall behind.
 """
+import ctypes
 import math
+import sys
 import threading
 import time
 from collections import deque
@@ -51,6 +53,10 @@ class Viewer(Node):
         super().__init__('viewer')
         self.third_person = False  # what the user asked for (set by the window)
         self.new_picture = threading.Event()  # set when a picture to show arrives
+        self.queue = deque(maxlen=8)    # (stamp, picture) waiting to be shown at an even pace
+        self.boxes = {}                 # stamp -> detections found in that picture
+        self.latest_detections = []
+        self.gaps = deque(maxlen=90)    # seconds between pictures actually drawn
         self.image = self.chase_image = self.chase_sub = None
         self.points = np.zeros((0, 3))
         self.detections = []
@@ -94,7 +100,10 @@ class Viewer(Node):
             self.chase_sub = None
 
     def on_image(self, msg):
-        self.image = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        picture = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        self.queue.append(((msg.header.stamp.sec, msg.header.stamp.nanosec), picture))
+        if self.image is None:
+            self.image = picture
         if not self.third_person:
             self.new_picture.set()
 
@@ -113,7 +122,11 @@ class Viewer(Node):
         self.points = xyz[np.isfinite(xyz).all(axis=1)]
 
     def on_detections(self, msg):
-        self.detections = msg.detections
+        self.latest_detections = msg.detections
+        stamp = (msg.header.stamp.sec, msg.header.stamp.nanosec)
+        self.boxes[stamp] = msg.detections
+        for old in list(self.boxes)[:-16]:
+            del self.boxes[old]
         self.frames.append(time.monotonic())
 
     def on_odometry(self, name, msg):
@@ -206,7 +219,9 @@ class Viewer(Node):
         size = max(0.45, min(height / 1300, 0.8))
         for row, (line, colour) in enumerate(lines):
             text(view, line, (12, int((row + 1) * size * 48)), colour, size)
-        text(view, f'{shown_per_second:.0f} frames per second', (12, height - 12), WHITE, size * 0.85)
+        gaps = sorted(self.gaps)
+        steady = f', gaps {1000 * gaps[len(gaps) // 2]:.0f} ms (worst 5%: {1000 * gaps[int(len(gaps) * 0.95)]:.0f})' if len(gaps) > 20 else ''
+        text(view, f'{shown_per_second:.0f} frames per second{steady}', (12, height - 12), WHITE, size * 0.85)
         if self.show_data:
             self.draw_data(view, size, 12, int((len(lines) + 1) * size * 48) + 8, camera_range if False else None)
         side = int(min(height * 0.42, width * 0.3))
@@ -276,6 +291,8 @@ class Viewer(Node):
 
 
 def main():
+    if sys.platform == 'win32':  # Windows sleeps in 15 ms steps unless asked for 1 ms
+        ctypes.windll.winmm.timeBeginPeriod(1)
     cv2.setNumThreads(2)  # drawing is small; more threads only steal time from the simulator
     rclpy.init()
     node = Viewer()
@@ -289,19 +306,40 @@ def main():
     cv2.imshow(WINDOW, np.zeros((720, 1280, 3), np.uint8))
     cv2.waitKey(1)
     full, shown = False, deque(maxlen=30)
+    period, due, last_shown = 1 / 18, time.monotonic(), 0.0
     try:
         while rclpy.ok():
-            # Draw each picture as it arrives (not on a timer), so motion keeps its natural
-            # rhythm; redraw anyway a few times a second to keep the numbers fresh.
-            node.new_picture.wait(timeout=0.25)
-            node.new_picture.clear()
             started = time.monotonic()
-            if node.image is not None:
-                _, _, width, height = cv2.getWindowImageRect(WINDOW)
-                if width >= 320 and height >= 240:
-                    rate = (len(shown) - 1) / (shown[-1] - shown[0]) if len(shown) > 1 else 0.0
+            _, _, width, height = cv2.getWindowImageRect(WINDOW)
+            ok = width >= 320 and height >= 240
+            rate = (len(shown) - 1) / (shown[-1] - shown[0]) if len(shown) > 1 else 0.0
+            if node.third_person:
+                # Gazebo's own window is the smooth third-person view; this one draws on arrival.
+                node.new_picture.wait(timeout=0.25)
+                node.new_picture.clear()
+                if ok and node.image is not None:
                     cv2.imshow(WINDOW, node.draw(width, height, rate))
                     shown.append(started)
+            else:
+                # A small buffer: the simulator renders in bursts, so show pictures at an even
+                # pace, adjusted to how fast they really arrive. Costs about 0.1 s of delay.
+                if started >= due:
+                    due = max(due + period, started - period)
+                    waiting = len(node.queue)
+                    if waiting:
+                        stamp, node.image = node.queue.popleft() if waiting >= 2 or started - last_shown > 0.3 else (None, None)
+                        if node.image is not None:
+                            node.detections = node.boxes.get(stamp, node.latest_detections)
+                            if last_shown:
+                                node.gaps.append(started - last_shown)
+                            last_shown = started
+                            if ok:
+                                cv2.imshow(WINDOW, node.draw(width, height, rate))
+                                shown.append(started)
+                    period = min(max(period * (0.97 if waiting > 4 else 1.02 if waiting < 2 else 1.0), 1 / 30), 1 / 8)
+                else:
+                    node.new_picture.wait(timeout=min(0.004, due - started))
+                    node.new_picture.clear()
             key = cv2.waitKey(1) & 0xFF
             if key in (ord('v'), ord('V')):
                 node.third_person = not node.third_person
