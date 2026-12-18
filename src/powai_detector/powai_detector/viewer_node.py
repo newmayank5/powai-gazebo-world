@@ -50,6 +50,7 @@ class Viewer(Node):
     def __init__(self):
         super().__init__('viewer')
         self.third_person = False  # what the user asked for (set by the window)
+        self.new_picture = threading.Event()  # set when a picture to show arrives
         self.image = self.chase_image = self.chase_sub = None
         self.points = np.zeros((0, 3))
         self.detections = []
@@ -94,6 +95,8 @@ class Viewer(Node):
 
     def on_image(self, msg):
         self.image = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        if not self.third_person:
+            self.new_picture.set()
 
     def on_depth(self, msg):
         depth = np.frombuffer(msg.data, np.float32)
@@ -102,6 +105,8 @@ class Viewer(Node):
 
     def on_chase_image(self, msg):
         self.chase_image = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        if self.third_person:
+            self.new_picture.set()
 
     def on_cloud(self, msg):
         xyz = point_cloud2.read_points_numpy(msg, field_names=('x', 'y', 'z'), skip_nans=False)
@@ -286,6 +291,10 @@ def main():
     full, shown = False, deque(maxlen=30)
     try:
         while rclpy.ok():
+            # Draw each picture as it arrives (not on a timer), so motion keeps its natural
+            # rhythm; redraw anyway a few times a second to keep the numbers fresh.
+            node.new_picture.wait(timeout=0.25)
+            node.new_picture.clear()
             started = time.monotonic()
             if node.image is not None:
                 _, _, width, height = cv2.getWindowImageRect(WINDOW)
@@ -293,9 +302,7 @@ def main():
                     rate = (len(shown) - 1) / (shown[-1] - shown[0]) if len(shown) > 1 else 0.0
                     cv2.imshow(WINDOW, node.draw(width, height, rate))
                     shown.append(started)
-            # About 30 a second: Windows stretches this wait by some 20 ms.
-            spare = 14 - int(1000 * (time.monotonic() - started))
-            key = cv2.waitKey(max(1, spare)) & 0xFF
+            key = cv2.waitKey(1) & 0xFF
             if key in (ord('v'), ord('V')):
                 node.third_person = not node.third_person
             elif key in (ord('d'), ord('D')):

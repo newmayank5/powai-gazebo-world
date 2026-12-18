@@ -19,3 +19,11 @@ def follow_command(goal, goal_velocity, position, yaw, standoff=6.0,
     error = math.atan2(delta[1], delta[0]) - yaw
     error = math.atan2(math.sin(error), math.cos(error))
     return v, float(np.clip(kyaw * error, -max_yaw_rate, max_yaw_rate))
+
+
+def is_outlier(expected, measured, seconds_since_last, limit=2.5, speed=2.0):
+    """True if a detection is too far from where the target should be to be believed.
+
+    A drone cannot jump: allow `limit` metres of error plus `speed` m/s of travel.
+    """
+    return float(np.linalg.norm(np.asarray(measured, float) - np.asarray(expected, float))) > limit + speed * seconds_since_last

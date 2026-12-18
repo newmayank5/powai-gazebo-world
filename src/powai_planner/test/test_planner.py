@@ -19,3 +19,10 @@ def test_predictor_extrapolates_line():
         p.update(i * 0.1, [i * 0.2, 0, 0])
     assert np.allclose(p.velocity(), [2, 0, 0])
     assert np.allclose(p.predict(0.5), [2.8, 0, 0])
+
+
+def test_a_detection_that_jumps_is_not_believed():
+    expected = np.array([10.0, 0, 24])
+    assert follow.is_outlier(expected, [14.0, 0, 24], 0.05)
+    assert not follow.is_outlier(expected, [11.0, 0, 24], 0.05)
+    assert not follow.is_outlier(expected, [14.0, 0, 24], 1.0)  # a second later it may have moved

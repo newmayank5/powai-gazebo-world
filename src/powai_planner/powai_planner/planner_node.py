@@ -36,6 +36,7 @@ class PlannerNode(Node):
         self.position = None
         self.yaw = 0.0
         self.last_seen = None
+        self.doubts = []  # recent detections that did not fit the track
         self.airborne = False
         self.state = ''
         self.command = self.create_publisher(Twist, '/planner/command', 10)
@@ -54,8 +55,22 @@ class PlannerNode(Node):
         self.yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
     def on_target(self, msg):
-        self.last_seen = self.now()
-        self.predictor.update(self.last_seen, [msg.point.x, msg.point.y, msg.point.z])
+        now = self.now()
+        seen = np.array([msg.point.x, msg.point.y, msg.point.z])
+        history = self.predictor.history
+        if self.last_seen is not None and now - self.last_seen < 1.0 and len(history) >= 3:
+            expected = self.predictor.predict(now - history[-1][0])
+            if follow.is_outlier(expected, seen, now - self.last_seen):
+                # Probably a mistake (a window, a shadow). Believe it only if the same
+                # spot keeps being reported, which means the old track was the wrong one.
+                self.doubts = (self.doubts + [seen])[-10:]
+                spread = max(np.linalg.norm(a - b) for a in self.doubts for b in self.doubts)
+                if len(self.doubts) < 10 or spread > 2.0:
+                    return
+                history.clear()
+        self.doubts = []
+        self.last_seen = now
+        self.predictor.update(now, seen)
 
     def step(self):
         if self.position is None:
