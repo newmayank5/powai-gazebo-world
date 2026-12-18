@@ -10,7 +10,7 @@ echo  Chakravyuh drone simulation ^(%ARGS%^)
 echo  First run: downloads about 5 GB and takes 10 to 30 minutes. Keep this window open.
 echo  Then you should see: Gazebo's 3D window, a "Drone camera + YOLO" panel in its top-left
 echo  corner, and two drones that meet after about 3 minutes with a green box on the other one.
-echo  Keys in the Gazebo window: W A S D R F Q E fly, X autopilot, M metrics. Ctrl+C here to stop.
+echo  Keys in the Gazebo window: W A S D R F Q E fly, X autopilot, M metrics. Ctrl+C here, or double-click stop.cmd, to stop.
 echo.
 set "HERE=%~dp0"
 if not "%HERE:~60,1%"=="" echo  Tip: this folder path is long. If the build fails, move the folder to something short like C:\powai and run again.
@@ -20,6 +20,16 @@ if not exist "%GZSIM%\bin" mkdir "%GZSIM%\bin"
 if not exist "%GZSIM%\tmp" mkdir "%GZSIM%\tmp"
 set "TEMP=%GZSIM%\tmp"
 set "TMP=%GZSIM%\tmp"
+rem First run only: the install needs about 8 GB, so say so before downloading anything.
+if exist "%GZSIM%\.pixi\envs\default" goto diskok
+set "FREEGB="
+for /f %%f in ('powershell -NoProfile -Command "[int]((Get-PSDrive -Name $env:GZSIM.Substring(0,1)).Free/1GB)"') do set "FREEGB=%%f"
+if not defined FREEGB goto diskok
+if %FREEGB% GEQ 8 goto diskok
+echo Not enough free disk space: %FREEGB% GB free for %GZSIM%, and the first run needs about 8 GB.
+echo Free some space, or set GZSIM to a folder on another drive, then run this again.
+goto failed
+:diskok
 if not exist "%GZSIM%\bin\pixi.exe" (
   echo Downloading pixi, the installer for ROS 2 and Gazebo...
   curl.exe -L --fail -o "%GZSIM%\bin\pixi.zip" https://github.com/prefix-dev/pixi/releases/latest/download/pixi-x86_64-pc-windows-msvc.zip || goto failed

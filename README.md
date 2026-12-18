@@ -31,6 +31,14 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 2. Double-click `start.cmd`. No git or admin rights needed. It runs the two-drone demo.
 3. Wait. The first run downloads about 5 GB (ROS 2 and Gazebo go into `C:\gzsim`) and takes 10 to 30 minutes. Keep the window open.
 
+**Even easier:** open PowerShell (Start menu, type "powershell"), paste this one line and press Enter. It downloads the project to `C:\powai-gazebo-world-main` and starts it:
+
+```
+iwr https://github.com/newmayank5/powai-gazebo-world/archive/refs/heads/main.zip -OutFile $env:TEMP\p.zip; Expand-Archive $env:TEMP\p.zip C:\ -Force; & C:\powai-gazebo-world-main\start.cmd
+```
+
+To start it again later, double-click `start.cmd` in that folder. **To stop everything, double-click `stop.cmd`.** It closes Gazebo and all the Powai windows in one go. The first run needs about 8 GB of free disk space; `start.cmd` checks this and tells you if there isn't enough.
+
 **What you should see:** Gazebo's 3D window, a "Drone camera + YOLO" panel in its top-left corner, and two drones that meet after about 3 minutes, with a green box on the other drone. If not, send a screenshot of the `start.cmd` window and the Gazebo window.
 
 ```
@@ -39,7 +47,7 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 .\start.cmd square       take off, fly a square, land
 ```
 
-To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens Gazebo's own 3D window again if you closed it.
+To stop, double-click `stop.cmd` (or press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows). `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens Gazebo's own 3D window again if you closed it.
 
 | Keys | Action |
 |---|---|
