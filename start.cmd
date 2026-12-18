@@ -28,7 +28,8 @@ certutil -hashfile "%MODEL%" SHA256 | findstr /i 63ec239e004cdb416a8e0f3296af387
   goto failed
 )
 call "%~dp0build_uav.cmd" || goto failed
-set "WITHVIEW=1"
+rem The "Powai camera" window has a third-person view (V). For the Gazebo 3D window as
+rem well, run view_uav.cmd, or set WITHVIEW=1 before this script.
 call "%~dp0run_uav.cmd" %*
 if errorlevel 1 goto failed
 exit /b 0

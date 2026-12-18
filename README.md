@@ -34,7 +34,7 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 .\start.cmd track        two drones: YOLO finds the other one and follows it
 ```
 
-To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time.
+To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens the Gazebo 3D window, which is optional.
 
 | Keys | Action |
 |---|---|
