@@ -89,7 +89,14 @@ class DetectorNode(Node):
             found = self.detector.detect(np.ascontiguousarray(rgb[y:y + side, x:x + side]))
             if found:
                 return [detectors.Detection(d.u + x, d.v + y, d.w, d.h, d.score) for d in found]
-        return self.detector.detect(rgb)
+        # Searching: look at two overlapping square halves at about twice the scale, which
+        # is what lets a small, far drone be seen. (Looking at the whole picture shrinks it.)
+        height, width = rgb.shape[:2]
+        found = []
+        for x in sorted({0, max(width - height, 0)}):
+            for d in self.detector.detect(np.ascontiguousarray(rgb[:, x:x + height])):
+                found.append(detectors.Detection(d.u + x, d.v, d.w, d.h, d.score))
+        return sorted(found, key=lambda d: -d.score)
 
     def on_image(self, msg):
         if self.intrinsics is None or self.position is None:
