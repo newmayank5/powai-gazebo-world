@@ -26,12 +26,17 @@ Frame: ENU (x east, y north, z up), in metres. Exact values are in `src/powai_wo
 
 ## Fly the drone (Windows)
 
-**Quick start:** on GitHub click Code > Download ZIP. Unzip it and double-click `start.cmd`. No git or admin rights needed. The first run downloads ROS 2 and Gazebo into `C:\gzsim`.
+**Quick start (3 steps):**
+1. On GitHub click Code > Download ZIP, then Extract All (a short folder such as `C:\powai` is best).
+2. Double-click `start.cmd`. No git or admin rights needed. It runs the two-drone demo.
+3. Wait. The first run downloads about 5 GB (ROS 2 and Gazebo go into `C:\gzsim`) and takes 10 to 30 minutes. Keep the window open.
+
+**What you should see:** Gazebo's 3D window, a "Drone camera + YOLO" panel in its top-left corner, and two drones that meet after about 3 minutes, with a green box on the other drone. If not, send a screenshot of the `start.cmd` window and the Gazebo window.
 
 ```
-.\start.cmd              fly it yourself
+.\start.cmd              two drones (this is what double-click runs)
+.\start.cmd fly          fly one drone yourself
 .\start.cmd square       take off, fly a square, land
-.\start.cmd track        two drones: YOLO finds the other one and follows it
 ```
 
 To stop, press Ctrl+C in the "Powai drone" window and close the `Powai` and Gazebo windows. `build_uav.cmd`, `run_uav.cmd` and `view_uav.cmd` do the same steps one at a time; `view_uav.cmd` opens Gazebo's own 3D window again if you closed it.
